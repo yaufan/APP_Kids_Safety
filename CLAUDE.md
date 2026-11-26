@@ -58,11 +58,22 @@
 - 示範影片（每一版都要給使用者）：在 `app/` 裡 `flutter test test/demo/demo_video_test.dart --dart-define=DEMO=true`（約 5～10 分鐘，要 ffmpeg），再在專案根目錄 `python3 tools/demo_audio.py` 把背景音樂和音效混進去。輸出 `app/build/demo/demo.mp4`；`chapters.txt` 是每一段開始的格數（每秒 10 格），用來剪新功能的片段。
 
 ## 程式在哪裡
-- `app/lib/core/`：世界、14 關、幫手、安全大人、真實生活清單的名字（`content.dart`）；每一關的畫面和步驟（`levels.dart`：小小和大的差別、`crossWords` 集轉探避揮、`bodySpots` 身體紅綠燈的位置）；畫面裡的東西和它們的狀態（`scene.dart`：4:3 的框、`Look` 位置、`Sprite` 狀態）；步驟的種類（`steps.dart`：點、拖、選、按住、數字鍵盤、大聲說一次、找危險）；一關玩到哪裡（`run.dart`：純 Dart，測試直接玩完每一關）；設定、小隊員的樣子、存檔（`game.dart`：電話只存在這裡，不進 log）；存檔、聲音、語音。
-- `app/lib/app/`：路由和休息時間（`app.dart`，`RestGuard` 不管 `/parent` 和 `/intro`，在那裡的時間也不算玩的時間）、`hero_art.dart`（小隊員的圖換成小朋友選的安全帽和膚色）、`widgets.dart`（`Pressable` 原始手指事件、漫畫字、對話框、爆炸框）。
-- `app/lib/features/`：第一次選樣子（`setup/`）、基地（`base/`）、世界（`world/`）、關卡（`level/`：`scene_view.dart` 畫面和拖放、`step_panel.dart` 下面的按鈕和鍵盤、`level_screen.dart` 做完的頁）、安全帽（`helmet/`）、身體世界的家長說明（`intro/`）、休息（`rest/`）、家長關卡和家長模式（`parent/`）。
+- `app/lib/core/`：世界、14 關、幫手、安全大人、真實生活清單的名字（`content.dart`）；每一關的畫面和步驟（`levels.dart`：小小和大的差別、`crossWords` 集轉探避揮、`bodySpots` 身體紅綠燈的位置）；畫面裡的東西和它們的狀態（`scene.dart`：4:3 的框、`Look` 位置、`Sprite` 狀態）；步驟的種類（`steps.dart`：點、拖、選、按住、數字鍵盤、大聲說一次、找危險）；一關玩到哪裡（`run.dart`：純 Dart，測試直接玩完每一關）；設定、小隊員的樣子、存檔（`game.dart`：電話只存在這裡，不進 log；`Sitting` 這次玩了多久、`GateLock` 家長關卡連錯的鎖 1／5／15 分鐘）；存檔、聲音（`sounds.dart`：媒體音量、不搶聲音）、語音（`voice.dart`：只念最新的一句、背景不念）。
+- `app/lib/app/`：路由和休息時間（`app.dart`，`RestGuard`：家長關卡、`/parent`、`/intro` 和背景的時間不算玩的時間，在背景不檢查；玩到哪裡存成 `Sitting`，關掉 10 分鐘內再打開接著算；手機時間往回調不多玩、不提早結束休息；切到背景時關掉家長的頁面）、`hero_art.dart`（小隊員的圖換成小朋友選的安全帽和膚色）、`widgets.dart`（`Pressable` 原始手指事件、漫畫字、對話框、爆炸框、`SystemBack` 手機的返回鍵、`IdleClose` 家長的頁面 5 分鐘沒碰就關、`HushOnLeave` 離開畫面停掉自己的話）。
+- `app/lib/features/`：第一次選樣子（`setup/`）、基地（`base/`）、世界（`world/`）、關卡（`level/`：`scene_view.dart` 畫面和拖放、`step_panel.dart` 下面的按鈕和鍵盤、`level_screen.dart` 做完的頁）、安全帽（`helmet/`）、身體世界的家長說明（`intro/`，「我看過了」要過家長關卡）、休息（`rest/`）、家長關卡和家長模式（`parent/`）。
 - 圖：`design/art/`（`kit.py` 漫畫網點畫法：shapely 形狀＋真的小圓網點＋clipPath＋深藍框；`hero.py` 15 個姿勢 × 4 種髮型、`helpers.py`、`road.py`、`rescue.py`、`body.py`、`home.py`、`badges.py`、`ui.py`、`icon.py`；`build.py all`、`sheet`、`fluttercheck`），約定在 `docs/art.md`；聲音：`design/sounds/make_sounds.py`（45 個檔）。
 
-## 目前的狀態（2026-11-15）
-- 0.1.1 已發布（2026-11-15）：Releases 有三個 APK，App 和 Release 都成功（0.1.0 同一天發布；第一次 Secrets 密碼貼錯，重貼後才成功）。修的問題：檢查程式後修的問題——做完一步幫手的「為什麼」說完才換下一步、第二隻手指不會害按住或拖的東西放掉、家長模式的時間不算玩的時間、語音一開始不會互相打斷、最後一個世界不能關。測試在 `app/test/screens_test.dart`。
-- 還沒在真手機上試過：TTS 的聲音和速度、拖東西和按住的手感、聲音好不好聽（做的時候沒辦法用耳朵聽），要使用者裝到手機後再看。
+## 目前的狀態（2026-11-26）
+- 0.1.1 已發布（2026-11-15）：Releases 有三個 APK，App 和 Release 都成功（0.1.0 同一天發布；第一次 Secrets 密碼貼錯，重貼後才成功）。
+- **0.1.2 做好了、還沒發布**（在 `claude/relaxed-albattani-6mbwpz` 分支；推 `main` 要先問使用者）。本機分析、單元和畫面測試、手機和平板的完整流程、示範影片都過了。修的問題：
+  - 身體世界的家長說明：「我看過了，開始」要先過家長關卡（小朋友自己按不會打開）。
+  - 「大」的電話和 119 鍵盤：同一個數字按錯三次，對的數字發亮。
+  - 玩的時間：背景的時間不算、在背景不會開始休息；關掉 10 分鐘內再打開接著算（存在存檔）；家長關卡上的時間不算；手機時間往回調不會提早結束休息；休息關掉 APP 也還在。
+  - 手機的返回鍵不會關掉 APP（回到畫面上返回鍵去的地方）。
+  - 家長關卡、家長模式、身體世界說明：切到背景或 5 分鐘沒碰就回到基地；家長關卡連錯的鎖 1／5／15 分鐘，存在存檔裡。
+  - 聲音用媒體音量、不搶聲音（震動和靜音也聽得到）；音樂開和停照順序。Android 11 以上找得到手機的語音；語音在背景不念、只念最新的一句；離開畫面停掉那個畫面的話。
+  - 不備份、不搬到新手機（電話真的只存在這支手機裡）；打包時多檢查相機、麥克風、聯絡人、照片的權限。
+  - 小手機上身體紅綠燈的說明不會被切掉。
+  - 測試在 `app/test/screens_test.dart`（0.1.2 的幾組）、`safety_test.dart`、`rules_test.dart`。
+- 還沒修的小問題：時間到時正在玩的那一關直接被中斷（兄弟 APP 讓那一輪先玩完）；家長模式改電話改到一半就離開，存的是改到一半的號碼；360×640 的矮手機上，關卡的數字鍵盤最下面一排要往下捲才看得到。
+- 還沒在真手機上試過：TTS 的聲音和速度、拖東西和按住的手感、聲音好不好聽（做的時候沒辦法用耳朵聽）、靜音和震動模式下的聲音、切到背景再回來時語音會不會接著說、Android 12 以上的備份真的關掉了，要使用者裝到手機後再看。
