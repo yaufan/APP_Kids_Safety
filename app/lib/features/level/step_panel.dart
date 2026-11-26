@@ -133,17 +133,21 @@ class _Legend extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 8),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          for (final (c, zh, say) in [(Comic.green, '綠燈', '可以'), (Comic.yellow, '黃燈', '先問我'), (Comic.red, '紅燈', '不可以')])
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Row(children: [
-                Container(width: 22, height: 22, decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Comic.ink, width: 2))),
-                const SizedBox(width: 5),
-                Text('$zh $say', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-        ]),
+        // Smaller on a narrow phone rather than cut off.
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            for (final (c, zh, say) in [(Comic.green, '綠燈', '可以'), (Comic.yellow, '黃燈', '先問我'), (Comic.red, '紅燈', '不可以')])
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(children: [
+                  Container(width: 22, height: 22, decoration: BoxDecoration(color: c, shape: BoxShape.circle, border: Border.all(color: Comic.ink, width: 2))),
+                  const SizedBox(width: 5),
+                  Text('$zh $say', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                ]),
+              ),
+          ]),
+        ),
       );
 }
 
