@@ -51,6 +51,11 @@ class LevelRun {
   final tapped = <String>{};
   var typed = 0;
 
+  /// [KeypadStep]: wrong keys pressed for the digit being typed now. After
+  /// [KeypadStep.missesForHint] the right key lights up at every age, so a
+  /// child who does not know the number yet is never stuck.
+  var misses = 0;
+
   /// [FindStep]: the dangers made safe, the one found and being fixed, how
   /// many of its fixing taps are done, and whether its 「為什麼」 is asked.
   final fixed = <String>{};
@@ -71,6 +76,7 @@ class LevelRun {
   void _enter() {
     tapped.clear();
     typed = 0;
+    misses = 0;
     fixed.clear();
     fixing = null;
     fixTap = 0;
@@ -213,10 +219,12 @@ class LevelRun {
     if (s is! KeypadStep || waiting) return Reply.nothing;
     if (typed < s.digits.length && s.digits[typed] == digit) {
       typed++;
+      misses = 0;
       if (typed == s.digits.length) return _done(s);
       return Reply(Res.progress, sfx: 'key_$digit');
     }
-    return Reply(Res.wrong, say: s.wrongSay, sfx: 'try');
+    misses++;
+    return Reply(Res.wrong, say: !s.glow && misses >= KeypadStep.missesForHint ? KeypadStep.glowSay : s.wrongSay, sfx: 'try');
   }
 
   /// The question on screen now: the step's own, or a danger's 「為什麼」.
@@ -274,11 +282,13 @@ class LevelRun {
   }
 
   /// What glows at every age: where a picked-up danger goes, and its fixing
-  /// taps (finding is the child's job, fixing is shown).
+  /// taps (finding is the child's job, fixing is shown); on a keypad, the
+  /// next key after a few wrong ones.
   Set<String> get guides {
     final s = step;
     if (s is! FindStep || waiting) {
       if (s is DragStep && !waiting) return {s.to};
+      if (s is KeypadStep && !waiting && misses >= KeypadStep.missesForHint && typed < s.digits.length) return {'key:${s.digits[typed]}'};
       return const {};
     }
     final f = fixing;

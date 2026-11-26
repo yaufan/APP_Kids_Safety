@@ -161,8 +161,10 @@ class HoldStep extends Step {
 }
 
 /// Press [digits] in order on a keypad (119, the parent's phone number). A
-/// wrong key is not typed. [glow]: the next key lights up (小小). [lead] is
-/// said before the whole number at the end (「我媽媽的電話是」).
+/// wrong key is not typed. [glow]: the next key lights up (小小); at 大 it
+/// lights up after [missesForHint] wrong keys for the same digit, with
+/// [glowSay]. [lead] is said before the whole number at the end
+/// (「我媽媽的電話是」).
 class KeypadStep extends Step {
   const KeypadStep(this.digits, {required super.say, this.glow = true, this.lead = '', this.wrongSay = '再看看喔。', super.hint, super.before, super.after, super.done, super.word, super.wordAt, super.sfx = 'ring', super.startSfx, super.extra});
 
@@ -170,6 +172,9 @@ class KeypadStep extends Step {
   final bool glow;
   final String lead;
   final String wrongSay;
+
+  static const missesForHint = 3;
+  static const glowSay = '沒關係，照著亮亮的數字按。';
 
   @override
   List<Ev> solve() => [for (final d in digits.split('')) KeyPress(d)];
