@@ -21,7 +21,7 @@ class SetupScreen extends ConsumerStatefulWidget {
   ConsumerState<SetupScreen> createState() => _SetupScreenState();
 }
 
-class _SetupScreenState extends ConsumerState<SetupScreen> {
+class _SetupScreenState extends ConsumerState<SetupScreen> with HushOnLeave {
   late HeroLook _look = ref.read(gameProvider).hero;
 
   static const hairZh = ['短髮', '馬尾', '雙辮', '捲髮'];
@@ -71,36 +71,39 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
       );
 
   @override
-  Widget build(BuildContext context) => WithMusic(
-        music: Music.base,
-        child: Scaffold(
-          body: SafeArea(
-            child: LayoutBuilder(builder: (context, box) {
-              final w = math.min(box.maxWidth, 620.0);
-              return Center(
-                child: SizedBox(
-                  width: w,
-                  child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: [
-                    const Center(child: ComicText(Strings.setupTitle, size: 30, color: Comic.yellow)),
-                    SizedBox(height: math.min(box.maxHeight * .3, 260), child: Bob(amount: 3, child: HeroArt('wave', look: _look))),
-                    _row(Strings.hair, [
-                      for (var i = 0; i < HeroLook.hairs; i++)
-                        _choice(hairZh[i], _look.hair == i, () => _pick(_look.copyWith(hair: i)), ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .62, child: HeroArt('bare', look: _look.copyWith(hair: i))))),
+  Widget build(BuildContext context) => SystemBack(
+        onBack: ref.read(gameProvider).hero.made ? () => context.go('/') : null,
+        child: WithMusic(
+          music: Music.base,
+          child: Scaffold(
+            body: SafeArea(
+              child: LayoutBuilder(builder: (context, box) {
+                final w = math.min(box.maxWidth, 620.0);
+                return Center(
+                  child: SizedBox(
+                    width: w,
+                    child: ListView(padding: const EdgeInsets.fromLTRB(18, 12, 18, 24), children: [
+                      const Center(child: ComicText(Strings.setupTitle, size: 30, color: Comic.yellow)),
+                      SizedBox(height: math.min(box.maxHeight * .3, 260), child: Bob(amount: 3, child: HeroArt('wave', look: _look))),
+                      _row(Strings.hair, [
+                        for (var i = 0; i < HeroLook.hairs; i++)
+                          _choice(hairZh[i], _look.hair == i, () => _pick(_look.copyWith(hair: i)), ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .62, child: HeroArt('bare', look: _look.copyWith(hair: i))))),
+                      ]),
+                      _row(Strings.skin, [
+                        for (var i = 0; i < HeroLook.skins; i++)
+                          _choice(skinZh[i], _look.skin == i, () => _pick(_look.copyWith(skin: i)), Container(decoration: BoxDecoration(color: Color(HeroLook.skinColors[i]), shape: BoxShape.circle, border: Border.all(color: Comic.ink, width: 2)))),
+                      ]),
+                      _row(Strings.helmetColor, [
+                        for (var i = 0; i < HeroLook.helmets; i++)
+                          _choice('${HeroLook.helmetZh[i]}安全帽', _look.helmet == i, () => _pick(_look.copyWith(helmet: i)), ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .5, child: HeroArt('stand', look: _look.copyWith(helmet: i))))),
+                      ]),
+                      const SizedBox(height: 22),
+                      Center(child: ComicButton(label: Strings.go, onTap: _go, icon: Icons.flag_rounded, height: 64, glow: true, sound: null)),
                     ]),
-                    _row(Strings.skin, [
-                      for (var i = 0; i < HeroLook.skins; i++)
-                        _choice(skinZh[i], _look.skin == i, () => _pick(_look.copyWith(skin: i)), Container(decoration: BoxDecoration(color: Color(HeroLook.skinColors[i]), shape: BoxShape.circle, border: Border.all(color: Comic.ink, width: 2)))),
-                    ]),
-                    _row(Strings.helmetColor, [
-                      for (var i = 0; i < HeroLook.helmets; i++)
-                        _choice('${HeroLook.helmetZh[i]}安全帽', _look.helmet == i, () => _pick(_look.copyWith(helmet: i)), ClipRect(child: Align(alignment: Alignment.topCenter, heightFactor: .5, child: HeroArt('stand', look: _look.copyWith(helmet: i))))),
-                    ]),
-                    const SizedBox(height: 22),
-                    Center(child: ComicButton(label: Strings.go, onTap: _go, icon: Icons.flag_rounded, height: 64, glow: true, sound: null)),
-                  ]),
-                ),
-              );
-            }),
+                  ),
+                );
+              }),
+            ),
           ),
         ),
       );

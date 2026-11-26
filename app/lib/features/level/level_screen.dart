@@ -37,7 +37,7 @@ class LevelScreen extends ConsumerStatefulWidget {
   ConsumerState<LevelScreen> createState() => _LevelScreenState();
 }
 
-class _LevelScreenState extends ConsumerState<LevelScreen> {
+class _LevelScreenState extends ConsumerState<LevelScreen> with HushOnLeave {
   late LevelRun _run;
   late String _line;
   final _bursts = <BurstMark>[];
@@ -233,67 +233,70 @@ class _LevelScreenState extends ConsumerState<LevelScreen> {
     final small = g.settings.age == Age.small;
     final glow = {..._run.guides, if (small) ..._run.hints};
     final s = _run.step;
-    return WithMusic(
-      music: musicOf(w),
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(children: [
-            TopBar(title: lv.zh, color: Color(w.color), onBack: () => context.go('/world?w=${w.name}'), onSpeak: () => speak(ref, _line)),
-            Expanded(
-              child: LayoutBuilder(builder: (context, box) {
-                final width = math.min(box.maxWidth, 720.0);
-                if (_finished) return Center(child: SizedBox(width: width, child: _Done(lv: lv, crest: _crest, next: _nextLevel, onAgain: _again)));
-                return Center(
-                  child: SizedBox(
-                    width: width,
-                    child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), children: [
-                      _Dots(done: _run.behind, total: _run.total, color: Color(w.color)),
-                      const SizedBox(height: 6),
-                      SceneView(
-                        scene: _run.scene,
-                        states: _run.states,
-                        glow: glow,
-                        bursts: _bursts,
-                        wiggles: _wiggles,
-                        canDrag: _run.canDrag,
-                        allowed: (item, y) => s is! DragStep || s.item != item || s.allowed(y),
-                        onTap: _tapIds,
-                        onDrop: _drop,
-                        onPick: (id) {
-                          sfx(ref, 'pop');
-                          final zh = _run.scene.sprite(id)?.zh;
-                          if (zh != null && id != 'hero') speak(ref, zh);
-                        },
-                        onTooHigh: _tooHigh,
-                        holdTarget: s is HoldStep && !s.target.startsWith('btn:') && !_run.waiting ? s.target : null,
-                        holdSeconds: s is HoldStep ? s.seconds : 3,
-                        onHold: (secs) {
-                          if (s is HoldStep) _handle(_run.hold(s.target, secs));
-                        },
-                      ),
-                      const SizedBox(height: 10),
-                      StepPanel(
-                        run: _run,
-                        glow: glow,
-                        wiggle: _panelWiggle,
-                        onTap: (id) => _handle(_run.tap(id)),
-                        onChoose: (id) => _handle(_run.choose(id)),
-                        onKey: (d) {
-                          final r = _run.key(d);
-                          if (r.res == Res.progress) speak(ref, spokenDigits(d));
-                          _handle(r);
-                        },
-                        onHold: (id, secs) => _handle(_run.hold(id, secs)),
-                        onSaid: () => _handle(_run.said()),
-                      ),
-                      const SizedBox(height: 10),
-                      SpeechBubble(key: const ValueKey('bubble'), text: _line, helper: w.helper.art(), onTap: () => speak(ref, _line)),
-                    ]),
-                  ),
-                );
-              }),
-            ),
-          ]),
+    return SystemBack(
+      onBack: () => context.go('/world?w=${widget.lv.world.name}'),
+      child: WithMusic(
+        music: musicOf(w),
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(children: [
+              TopBar(title: lv.zh, color: Color(w.color), onBack: () => context.go('/world?w=${w.name}'), onSpeak: () => speak(ref, _line)),
+              Expanded(
+                child: LayoutBuilder(builder: (context, box) {
+                  final width = math.min(box.maxWidth, 720.0);
+                  if (_finished) return Center(child: SizedBox(width: width, child: _Done(lv: lv, crest: _crest, next: _nextLevel, onAgain: _again)));
+                  return Center(
+                    child: SizedBox(
+                      width: width,
+                      child: ListView(padding: const EdgeInsets.fromLTRB(12, 10, 12, 12), children: [
+                        _Dots(done: _run.behind, total: _run.total, color: Color(w.color)),
+                        const SizedBox(height: 6),
+                        SceneView(
+                          scene: _run.scene,
+                          states: _run.states,
+                          glow: glow,
+                          bursts: _bursts,
+                          wiggles: _wiggles,
+                          canDrag: _run.canDrag,
+                          allowed: (item, y) => s is! DragStep || s.item != item || s.allowed(y),
+                          onTap: _tapIds,
+                          onDrop: _drop,
+                          onPick: (id) {
+                            sfx(ref, 'pop');
+                            final zh = _run.scene.sprite(id)?.zh;
+                            if (zh != null && id != 'hero') speak(ref, zh);
+                          },
+                          onTooHigh: _tooHigh,
+                          holdTarget: s is HoldStep && !s.target.startsWith('btn:') && !_run.waiting ? s.target : null,
+                          holdSeconds: s is HoldStep ? s.seconds : 3,
+                          onHold: (secs) {
+                            if (s is HoldStep) _handle(_run.hold(s.target, secs));
+                          },
+                        ),
+                        const SizedBox(height: 10),
+                        StepPanel(
+                          run: _run,
+                          glow: glow,
+                          wiggle: _panelWiggle,
+                          onTap: (id) => _handle(_run.tap(id)),
+                          onChoose: (id) => _handle(_run.choose(id)),
+                          onKey: (d) {
+                            final r = _run.key(d);
+                            if (r.res == Res.progress) speak(ref, spokenDigits(d));
+                            _handle(r);
+                          },
+                          onHold: (id, secs) => _handle(_run.hold(id, secs)),
+                          onSaid: () => _handle(_run.said()),
+                        ),
+                        const SizedBox(height: 10),
+                        SpeechBubble(key: const ValueKey('bubble'), text: _line, helper: w.helper.art(), onTap: () => speak(ref, _line)),
+                      ]),
+                    ),
+                  );
+                }),
+              ),
+            ]),
+          ),
         ),
       ),
     );

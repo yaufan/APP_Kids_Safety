@@ -30,7 +30,7 @@ class WorldScreen extends ConsumerStatefulWidget {
   ConsumerState<WorldScreen> createState() => _WorldScreenState();
 }
 
-class _WorldScreenState extends ConsumerState<WorldScreen> {
+class _WorldScreenState extends ConsumerState<WorldScreen> with HushOnLeave {
   late String _line = Strings.worldHello(widget.world.helper.zh, widget.world.zh);
 
   @override
@@ -58,32 +58,35 @@ class _WorldScreenState extends ConsumerState<WorldScreen> {
     final g = ref.watch(gameProvider);
     final w = widget.world;
     final next = g.nextIn(w);
-    return WithMusic(
-      music: musicOf(w),
-      child: Scaffold(
-        body: SafeArea(
-          child: Column(children: [
-            TopBar(title: w.zh, color: Color(w.color), onBack: () => context.go('/'), homeIcon: true, onSpeak: () => speak(ref, _line)),
-            Expanded(
-              child: LayoutBuilder(builder: (context, box) {
-                final width = math.min(box.maxWidth, 640.0);
-                return Center(
-                  child: SizedBox(
-                    width: width,
-                    child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 20), children: [
-                      SpeechBubble(text: _line, helper: w.helper.art(), onTap: () => speak(ref, _line)),
-                      const SizedBox(height: 10),
-                      for (final (i, lv) in w.levels.indexed)
-                        Padding(
-                          padding: EdgeInsets.only(left: i.isEven ? 0 : width * .12, right: i.isEven ? width * .12 : 0, bottom: 12),
-                          child: _LevelCard(lv: lv, done: g.done(lv), open: g.settings.open(lv), next: lv == next, onTap: () => _open(lv)),
-                        ),
-                    ]),
-                  ),
-                );
-              }),
-            ),
-          ]),
+    return SystemBack(
+      onBack: () => context.go('/'),
+      child: WithMusic(
+        music: musicOf(w),
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(children: [
+              TopBar(title: w.zh, color: Color(w.color), onBack: () => context.go('/'), homeIcon: true, onSpeak: () => speak(ref, _line)),
+              Expanded(
+                child: LayoutBuilder(builder: (context, box) {
+                  final width = math.min(box.maxWidth, 640.0);
+                  return Center(
+                    child: SizedBox(
+                      width: width,
+                      child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 20), children: [
+                        SpeechBubble(text: _line, helper: w.helper.art(), onTap: () => speak(ref, _line)),
+                        const SizedBox(height: 10),
+                        for (final (i, lv) in w.levels.indexed)
+                          Padding(
+                            padding: EdgeInsets.only(left: i.isEven ? 0 : width * .12, right: i.isEven ? width * .12 : 0, bottom: 12),
+                            child: _LevelCard(lv: lv, done: g.done(lv), open: g.settings.open(lv), next: lv == next, onTap: () => _open(lv)),
+                          ),
+                      ]),
+                    ),
+                  );
+                }),
+              ),
+            ]),
+          ),
         ),
       ),
     );

@@ -26,7 +26,7 @@ class BaseScreen extends ConsumerStatefulWidget {
   ConsumerState<BaseScreen> createState() => _BaseScreenState();
 }
 
-class _BaseScreenState extends ConsumerState<BaseScreen> {
+class _BaseScreenState extends ConsumerState<BaseScreen> with HushOnLeave {
   @override
   void initState() {
     super.initState();
@@ -51,112 +51,115 @@ class _BaseScreenState extends ConsumerState<BaseScreen> {
   Widget build(BuildContext context) {
     final g = ref.watch(gameProvider);
     final worlds = [for (final w in World.values) if (g.settings.shows(w)) w];
-    return WithMusic(
-      music: Music.base,
-      child: Scaffold(
-        body: SafeArea(
-          child: LayoutBuilder(builder: (context, box) {
-            final w = math.min(box.maxWidth, 640.0);
-            final headH = math.min(box.maxHeight * .36, w * .62);
-            return Center(
-              child: SizedBox(
-                width: w,
-                child: Column(children: [
-                  SizedBox(
-                    height: headH,
-                    child: Stack(children: [
-                      const Positioned.fill(child: Art('ui/base_bg', fit: BoxFit.cover)),
-                      Positioned(left: 0, right: 0, top: 6, child: Column(children: [
-                        const ComicText(Strings.appName, size: 34),
-                        Text(Strings.member(g.hero.callName), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Comic.ink)),
-                      ])),
-                      Positioned(
-                        left: w * .3,
-                        width: w * .4,
-                        bottom: 4,
-                        height: headH * .62,
-                        child: Semantics(
-                          container: true,
-                          button: true,
-                          label: g.hero.callName,
-                          excludeSemantics: true,
-                          onTap: () => speak(ref, Strings.hello(g.hero.callName)),
-                          child: Pressable(onTap: () => speak(ref, Strings.hello(g.hero.callName)), sound: 'pop', child: const Bob(amount: 2, child: HeroArt('wave'))),
+    return SystemBack(
+      onBack: null,
+      child: WithMusic(
+        music: Music.base,
+        child: Scaffold(
+          body: SafeArea(
+            child: LayoutBuilder(builder: (context, box) {
+              final w = math.min(box.maxWidth, 640.0);
+              final headH = math.min(box.maxHeight * .36, w * .62);
+              return Center(
+                child: SizedBox(
+                  width: w,
+                  child: Column(children: [
+                    SizedBox(
+                      height: headH,
+                      child: Stack(children: [
+                        const Positioned.fill(child: Art('ui/base_bg', fit: BoxFit.cover)),
+                        Positioned(left: 0, right: 0, top: 6, child: Column(children: [
+                          const ComicText(Strings.appName, size: 34),
+                          Text(Strings.member(g.hero.callName), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Comic.ink)),
+                        ])),
+                        Positioned(
+                          left: w * .3,
+                          width: w * .4,
+                          bottom: 4,
+                          height: headH * .62,
+                          child: Semantics(
+                            container: true,
+                            button: true,
+                            label: g.hero.callName,
+                            excludeSemantics: true,
+                            onTap: () => speak(ref, Strings.hello(g.hero.callName)),
+                            child: Pressable(onTap: () => speak(ref, Strings.hello(g.hero.callName)), sound: 'pop', child: const Bob(amount: 2, child: HeroArt('wave'))),
+                          ),
+                        ),
+                        Positioned(left: w * .03, bottom: 4, width: w * .2, height: headH * .5, child: Art(Helper.dog.art())),
+                        Positioned(left: w * .2, bottom: 4, width: w * .16, height: headH * .4, child: Art(Helper.cat.art())),
+                        Positioned(right: w * .03, bottom: 4, width: w * .18, height: headH * .46, child: Art(Helper.bunny.art())),
+                      ]),
+                    ),
+                    Container(height: 6, decoration: const BoxDecoration(color: Comic.ink)),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
+                        child: GridView.count(
+                          crossAxisCount: 2,
+                          mainAxisSpacing: 12,
+                          crossAxisSpacing: 12,
+                          childAspectRatio: 1.15,
+                          physics: const NeverScrollableScrollPhysics(),
+                          children: [for (final wd in worlds) _WorldCard(world: wd, onTap: () => _world(wd))],
                         ),
                       ),
-                      Positioned(left: w * .03, bottom: 4, width: w * .2, height: headH * .5, child: Art(Helper.dog.art())),
-                      Positioned(left: w * .2, bottom: 4, width: w * .16, height: headH * .4, child: Art(Helper.cat.art())),
-                      Positioned(right: w * .03, bottom: 4, width: w * .18, height: headH * .46, child: Art(Helper.bunny.art())),
-                    ]),
-                  ),
-                  Container(height: 6, decoration: const BoxDecoration(color: Comic.ink)),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-                      child: GridView.count(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: 1.15,
-                        physics: const NeverScrollableScrollPhysics(),
-                        children: [for (final wd in worlds) _WorldCard(world: wd, onTap: () => _world(wd))],
-                      ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-                    child: Row(children: [
-                      Expanded(
-                        child: Semantics(
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                      child: Row(children: [
+                        Expanded(
+                          child: Semantics(
+                            container: true,
+                            button: true,
+                            label: Strings.helmet,
+                            excludeSemantics: true,
+                            onTap: () => context.go('/helmet'),
+                            child: Pressable(
+                              onTap: () => context.go('/helmet'),
+                              child: Container(
+                                height: 64,
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: comicBox(Colors.white),
+                                child: Row(children: [
+                                  const SizedBox(width: 44, height: 40, child: Art('ui/helmet_hook')),
+                                  const SizedBox(width: 10),
+                                  Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    const Text(Strings.helmet, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                                    Text(Strings.badgeCount(g.badges.length, Lv.values.length), style: const TextStyle(fontSize: 14, color: Comic.inkSoft)),
+                                  ]),
+                                ]),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Semantics(
                           container: true,
                           button: true,
-                          label: Strings.helmet,
+                          label: Strings.parent,
                           excludeSemantics: true,
-                          onTap: () => context.go('/helmet'),
+                          onTap: _parent,
                           child: Pressable(
-                            onTap: () => context.go('/helmet'),
+                            onTap: _parent,
                             child: Container(
+                              width: 64,
                               height: 64,
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              decoration: comicBox(Colors.white),
-                              child: Row(children: [
-                                const SizedBox(width: 44, height: 40, child: Art('ui/helmet_hook')),
-                                const SizedBox(width: 10),
-                                Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  const Text(Strings.helmet, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                                  Text(Strings.badgeCount(g.badges.length, Lv.values.length), style: const TextStyle(fontSize: 14, color: Comic.inkSoft)),
-                                ]),
+                              decoration: comicBox(Comic.grey, shadow: false),
+                              child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                Icon(Icons.lock_outline_rounded, color: Comic.inkSoft, size: 24),
+                                Text(Strings.parent, style: TextStyle(fontSize: 12, color: Comic.inkSoft)),
                               ]),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Semantics(
-                        container: true,
-                        button: true,
-                        label: Strings.parent,
-                        excludeSemantics: true,
-                        onTap: _parent,
-                        child: Pressable(
-                          onTap: _parent,
-                          child: Container(
-                            width: 64,
-                            height: 64,
-                            decoration: comicBox(Comic.grey, shadow: false),
-                            child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                              Icon(Icons.lock_outline_rounded, color: Comic.inkSoft, size: 24),
-                              Text(Strings.parent, style: TextStyle(fontSize: 12, color: Comic.inkSoft)),
-                            ]),
-                          ),
-                        ),
-                      ),
-                    ]),
-                  ),
-                ]),
-              ),
-            );
-          }),
+                      ]),
+                    ),
+                  ]),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );
