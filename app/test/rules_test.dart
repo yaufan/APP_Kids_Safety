@@ -171,6 +171,56 @@ void main() {
     });
   });
 
+  group('走失了 at 大', () {
+    LevelRun atPhone() {
+      final run = LevelRun(levelParts(Lv.lost, at(Age.big), hero));
+      while (run.step is! KeypadStep) {
+        for (final e in run.step!.solve()) {
+          run.play(e);
+        }
+        run.next();
+      }
+      return run;
+    }
+
+    test('three wrong keys for a digit light up the right one, so a child who does not know the number is not stuck', () {
+      final run = atPhone();
+      expect(run.guides, isEmpty);
+      expect(run.key('5').say, '再想想看，下一個數字是什麼？');
+      expect(run.key('7').res, Res.wrong);
+      expect(run.guides, isEmpty, reason: 'two wrong keys: still the child\'s own try');
+      expect(run.key('3').say, KeypadStep.glowSay);
+      expect(run.guides, {'key:0'});
+      expect(run.key('0').res, Res.progress);
+      expect(run.guides, isEmpty, reason: 'the next digit is the child\'s own try again');
+      for (final d in ['1', '2']) {
+        run.key(d);
+      }
+      expect(run.guides, isEmpty);
+      run.key('3');
+      expect(run.guides, {'key:9'});
+      for (final d in '912345678'.split('')) {
+        expect(run.key(d).res, isNot(Res.wrong));
+      }
+      expect(run.waiting, isTrue, reason: 'the whole number is said');
+      expect(run.guides, isEmpty);
+    });
+
+    test('the 119 keypad at 大 helps the same way', () {
+      final run = LevelRun(levelParts(Lv.fire, at(Age.big), hero));
+      while (run.step is! KeypadStep) {
+        for (final e in run.step!.solve()) {
+          run.play(e);
+        }
+        run.next();
+      }
+      for (var i = 0; i < KeypadStep.missesForHint; i++) {
+        run.key('5');
+      }
+      expect(run.guides, {'key:1'});
+    });
+  });
+
   group('走失了', () {
     test('the parent\'s number is practised digit by digit, and said with what the child calls them', () {
       final s = at(Age.small).copyWith(call: Adult.ama);
@@ -402,11 +452,94 @@ void main() {
       expect(g.playOn().resting(since), isFalse);
     });
 
-    test('a clock moved back ends the rest', () {
-      expect(g.resting(since.subtract(const Duration(minutes: 1))), isFalse);
-      expect(g.resting(DateTime(2020)), isFalse);
+    test('a clock moved back does not end the rest', () {
+      expect(g.resting(since.subtract(const Duration(minutes: 1))), isTrue);
+      expect(g.resting(DateTime(2020)), isTrue);
     });
 
+    test('the rest ends the sitting, and so does playing on', () {
+      final playing = const Game().copyWith(sitting: Sitting(const Duration(minutes: 3), since));
+      expect(playing.rest(since).sitting, isNull);
+      expect(playing.playOn().sitting, isNull);
+    });
+  });
+
+  group('the sitting, closed and opened again', () {
+    final seen = DateTime(2026, 11, 15, 10);
+    const used = Duration(minutes: 9);
+    final s = Sitting(used, seen);
+
+    test('within ten minutes it goes on, and the closed time does not count', () {
+      final now = seen.add(const Duration(minutes: 6));
+      expect(s.resume(now), now.subtract(used));
+    });
+
+    test('ten minutes or more is a new sitting', () {
+      expect(s.resume(seen.add(const Duration(minutes: 10))), isNull);
+      expect(s.resume(seen.add(const Duration(hours: 5))), isNull);
+    });
+
+    test('a clock moved back gives no extra time', () {
+      final now = seen.subtract(const Duration(hours: 3));
+      expect(s.resume(now), now.subtract(used));
+    });
+
+    test('it is kept in the save file', () {
+      final g = const Game().copyWith(sitting: s);
+      final back = Game.fromJson(jsonDecode(jsonEncode(g.toJson())) as Map<String, dynamic>);
+      expect(back.sitting!.used, used);
+      expect(back.sitting!.seen, seen);
+      expect(Game.fromJson({'sitting': {'used': -5, 'seen': 'never'}}).sitting, isNull);
+    });
+  });
+
+  group('the parent gate\'s lock', () {
+    final t = DateTime(2026, 11, 15, 10);
+
+    GateLock wrong(GateLock l, int n, DateTime at) {
+      for (var i = 0; i < n; i++) {
+        l = l.wrong(at);
+      }
+      return l;
+    }
+
+    test('three wrong answers lock it for a minute, then five, then fifteen', () {
+      var l = wrong(const GateLock(), 2, t);
+      expect(l.left(t), Duration.zero, reason: 'two wrong answers: still open');
+      l = l.wrong(t);
+      expect(l.left(t), const Duration(minutes: 1));
+      final t2 = t.add(const Duration(minutes: 1));
+      expect(l.left(t2), Duration.zero);
+      l = wrong(l, 3, t2);
+      expect(l.left(t2), const Duration(minutes: 5));
+      final t3 = t2.add(const Duration(minutes: 5));
+      l = wrong(l, 3, t3);
+      expect(l.left(t3), const Duration(minutes: 15));
+      final t4 = t3.add(const Duration(minutes: 15));
+      l = wrong(l, 3, t4);
+      expect(l.left(t4), const Duration(minutes: 15), reason: 'never longer than fifteen minutes');
+    });
+
+    test('a clock moved back never makes a lock that does not end', () {
+      final l = wrong(const GateLock(), 3, t);
+      final back = t.subtract(const Duration(days: 2));
+      expect(l.left(back), const Duration(minutes: 1));
+      final settled = l.at(back);
+      expect(settled.left(back.add(const Duration(minutes: 1))), Duration.zero);
+      expect(identical(l.at(t), l), isTrue, reason: 'nothing to change');
+    });
+
+    test('it is kept in the save file', () {
+      final g = const Game().copyWith(gate: wrong(const GateLock(), 4, t));
+      final back = Game.fromJson(jsonDecode(jsonEncode(g.toJson())) as Map<String, dynamic>);
+      expect(back.gate.locks, 1);
+      expect(back.gate.misses, 1);
+      expect(back.gate.left(t), const Duration(minutes: 1));
+      expect(Game.fromJson({'gate': 'open'}).gate.locks, 0);
+    });
+  });
+
+  group('the play time', () {
     test('the minutes a parent can choose, 15 by default', () {
       expect(Settings.minuteChoices, [5, 10, 15, 20, 30]);
       expect(const Settings().minutes, 15);

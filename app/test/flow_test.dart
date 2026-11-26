@@ -5,6 +5,7 @@ import 'package:safety_team/core/game.dart';
 import 'package:safety_team/core/levels.dart';
 import 'package:safety_team/core/run.dart';
 import 'package:safety_team/core/steps.dart';
+import 'package:safety_team/app/widgets.dart';
 import 'package:safety_team/features/parent/parent_gate.dart';
 
 import 'helpers.dart';
@@ -131,7 +132,20 @@ void main() {
       expect(app.sounds.played, contains('chirp'));
       await play(Lv.hand, at: {1: '08_hand'});
       await play(Lv.car, at: {0: '09_car'});
-      await play(Lv.lost, at: {2: '10_lost_phone'});
+      await play(Lv.lost, at: {2: '10_lost_phone'}, before: (i, s) async {
+        if (s is KeypadStep && app.game.settings.age == Age.big) {
+          // 大 does not know the number yet: after three wrong keys the right one lights up.
+          final first = find.descendant(of: find.byKey(const ValueKey('key-0')), matching: find.byType(GlowRing));
+          expect(first, findsNothing);
+          for (var k = 0; k < 3; k++) {
+            await app.tester.tap(find.byKey(const ValueKey('key-5')));
+            await app.settle(300);
+          }
+          expect(first, findsOneWidget);
+          expect(app.voice.said.last, KeypadStep.glowSay);
+          await shot('10_lost_phone_hint');
+        }
+      });
       expect(app.voice.said, contains('我媽媽的電話是零、九、一、二、三、四、五、六、七、八。'));
       expect(app.game.crests, [World.road]);
       await shot('11_road_crest');
@@ -159,6 +173,10 @@ void main() {
       expect(app.location, '/intro');
       await shot('17_body_intro');
       await app.tapLabel('我看過了，開始', ms: 900);
+      expect(find.byType(ParentGatePage), findsOneWidget, reason: 'only a grown-up opens 身體世界');
+      await shot('17_body_intro_gate');
+      await app.answerGate();
+      await app.settle(900);
       expect(app.game.settings.bodyIntroSeen, isTrue);
       expect(app.location, '/level');
       await play(Lv.bodyLights, at: {0: '18_body_lights'}, before: (i, s) async {

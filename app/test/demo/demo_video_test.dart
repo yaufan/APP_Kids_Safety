@@ -163,6 +163,16 @@ void main() {
     }
 
     Future<void> tapKey(String id) => touch(tester.getCenter(find.byKey(ValueKey(id)).last));
+
+    /// Answers the parent gate on screen, as a parent would.
+    Future<void> answerGate() async {
+      final parts = (find.textContaining('加').evaluate().first.widget as Text).data!.split(' ');
+      const digits = {'三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9};
+      for (final d in '${digits[parts[0]]! + digits[parts[2]]!}'.split('')) {
+        await tapKey('gate-key-$d');
+        await frames(3);
+      }
+    }
     ProviderContainer container() => ProviderScope.containerOf(tester.element(find.byType(SafetyApp)));
     Game game() => container().read(gameProvider);
     void change(Game Function(Game) f) => container().read(gameProvider.notifier).change(f);
@@ -299,6 +309,11 @@ void main() {
     await tester.drag(find.byType(ListView).first, const Offset(0, -400));
     await seconds(1.5);
     await label('我看過了，開始');
+    await seconds(1.2);
+    caption.value = '「我看過了」要先過家長關卡\n小朋友自己按不會打開';
+    await seconds(2);
+    await answerGate();
+    await seconds(1);
     await play(Lv.bodyLights, {0: '身體紅綠燈：點身體的地方\n綠燈可以、黃燈先問我、紅燈不可以', 1: '爸媽幫忙洗澡、醫生看病而且爸媽在旁邊\n才可以'});
     mark('no');
     go('/level?lv=sayNo');
@@ -324,12 +339,7 @@ void main() {
     caption.value = '家長模式要過家長關卡';
     await label('家長');
     await seconds(1.2);
-    final parts = (find.textContaining('加').evaluate().first.widget as Text).data!.split(' ');
-    const digits = {'三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9};
-    for (final d in '${digits[parts[0]]! + digits[parts[2]]!}'.split('')) {
-      await tapKey('gate-key-$d');
-      await frames(3);
-    }
+    await answerGate();
     await seconds(1.2);
     caption.value = '家長模式：名字、年齡、玩多久\n爸媽的電話和稱呼（不存地址）、安全大人';
     await seconds(3.5);
