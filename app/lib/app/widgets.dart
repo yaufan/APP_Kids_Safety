@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../core/providers.dart';
 import '../core/sounds.dart';
+import '../core/voice.dart';
 import 'strings.dart';
 import 'theme.dart';
 
@@ -26,11 +28,99 @@ class Art extends StatelessWidget {
   }
 }
 
+/// The screen that spoke last (its WidgetRef), so a screen going away
+/// hushes only its own line, never the next screen's first one.
+Object? _speaker;
+
 /// Says a line out loud (if the parent left the voice on). Completes when
 /// it has been said (or straight away with the voice off).
 Future<void> speak(WidgetRef ref, String text) {
   if (!ref.read(gameProvider).settings.voice) return Future.value();
+  _speaker = ref;
   return ref.read(voiceProvider).say(text);
+}
+
+/// A screen that stops its own line when the child leaves it, so it does
+/// not go on over the next screen (whose first line it never cuts).
+mixin HushOnLeave<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  late final Voice _hush;
+  late final Object _me;
+
+  @override
+  void initState() {
+    super.initState();
+    _hush = ref.read(voiceProvider);
+    _me = ref;
+  }
+
+  @override
+  void dispose() {
+    if (identical(_speaker, _me)) {
+      _speaker = null;
+      _hush.stop();
+    }
+    super.dispose();
+  }
+}
+
+/// The phone's back key or back gesture does what the screen's own back
+/// button does ([onBack]), or nothing at all ([onBack] null): it never
+/// closes the app (which would start the play time over).
+class SystemBack extends StatelessWidget {
+  const SystemBack({super.key, required this.onBack, required this.child});
+
+  final VoidCallback? onBack;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) onBack?.call();
+        },
+        child: child,
+      );
+}
+
+/// A grown-up's page (parent mode, the note before 身體世界) closes by
+/// itself ([onIdle]) after five minutes without a touch, so a phone left
+/// there does not stay open for a child.
+class IdleClose extends StatefulWidget {
+  const IdleClose({super.key, required this.onIdle, required this.child});
+
+  static const after = Duration(minutes: 5);
+
+  final VoidCallback onIdle;
+  final Widget child;
+
+  @override
+  State<IdleClose> createState() => _IdleCloseState();
+}
+
+class _IdleCloseState extends State<IdleClose> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _touched();
+  }
+
+  void _touched() {
+    _timer?.cancel();
+    _timer = Timer(IdleClose.after, () {
+      if (mounted) widget.onIdle();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(behavior: HitTestBehavior.translucent, onPointerDown: (_) => _touched(), child: widget.child);
 }
 
 void sfx(WidgetRef ref, String name) => ref.read(soundsProvider).play(name);

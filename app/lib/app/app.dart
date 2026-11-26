@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/content.dart';
+import '../core/game.dart';
 import '../core/providers.dart';
 import '../features/base/base_screen.dart';
 import '../features/helmet/helmet_screen.dart';
@@ -83,19 +84,36 @@ class SafetyApp extends ConsumerWidget {
   }
 }
 
+/// Pages that are a grown-up's, not the child's: parent mode and the note
+/// before 身體世界. Their time is not play time; they close when the app
+/// goes to the background.
+bool grownUpPath(String path) => path.startsWith('/parent') || path.startsWith('/intro');
+
 /// Keeps the parent's play time (docs/design.md 「每次玩多久」): when the
 /// sitting has gone on for the minutes they set, the helpers go back to the
 /// base to rest, the helmet is hung up and the child is sent to try it for
-/// real; an hour later (or when a parent says so) play can go on. Away from
-/// the app for ten minutes counts as a rest. Parent mode and the parent's
-/// note are never stopped, and the time spent there is not play time.
+/// real; an hour later (or when a parent says so) play can go on.
+/// - The parent gate, parent mode and the parent's note are never stopped,
+///   and their time is not play time.
+/// - The app in the background is not play time either, and nothing is
+///   checked then (a rest never starts out of sight). Away for ten minutes
+///   or more counts as a rest: a new sitting.
+/// - The sitting is saved ([Sitting]): closed and opened again within ten
+///   minutes, it goes on where it was.
+/// - A phone clock moved back gives no extra time and does not end a rest.
+/// - Going to the background on a grown-up's page goes back to the base, so
+///   a child opening the app again meets the parent gate.
 class RestGuard extends ConsumerStatefulWidget {
   const RestGuard({super.key, required this.child});
 
   final Widget child;
 
   static const check = Duration(seconds: 2);
-  static const awayIsRest = Duration(minutes: 10);
+  static const awayIsRest = Sitting.awayIsRest;
+
+  /// The sitting is saved this often while playing (and when the app goes
+  /// to the background).
+  static const saveEvery = Duration(seconds: 30);
 
   @override
   ConsumerState<RestGuard> createState() => _RestGuardState();
@@ -104,25 +122,33 @@ class RestGuard extends ConsumerStatefulWidget {
 class _RestGuardState extends ConsumerState<RestGuard> {
   Timer? _timer;
   AppLifecycleListener? _life;
+
+  /// When the app went out of sight (null: in sight).
   DateTime? _away;
 
-  /// When a parent went into parent mode (or the note before 身體世界).
+  /// When a grown-up's time began (given back to the sitting when it ends).
   DateTime? _parentSince;
+
+  /// The phone's clock when last looked at (to see it moved back), and when
+  /// the sitting was last saved.
+  DateTime? _lastNow, _savedAt;
+
+  SessionStart get _session => ref.read(sessionStartProvider.notifier);
+
+  GoRouter get _router => ref.read(routerProvider);
+
+  String get _path => _router.state.matchedLocation;
+
+  /// A grown-up is on: the gate, parent mode, the parent's note.
+  bool get _grownUp => ParentGatePage.showing || grownUpPath(_path);
 
   @override
   void initState() {
     super.initState();
     ref.read(sessionStartProvider);
+    _lastNow = ref.read(clockProvider)();
     _timer = Timer.periodic(RestGuard.check, (_) => _check());
-    _life = AppLifecycleListener(
-      onHide: () => _away = ref.read(clockProvider)(),
-      onShow: () {
-        final away = _away;
-        _away = null;
-        if (away != null && ref.read(clockProvider)().difference(away) >= RestGuard.awayIsRest) ref.read(sessionStartProvider.notifier).restart();
-        _check();
-      },
-    );
+    _life = AppLifecycleListener(onHide: _hide, onShow: _show);
   }
 
   @override
@@ -132,42 +158,106 @@ class _RestGuardState extends ConsumerState<RestGuard> {
     super.dispose();
   }
 
+  /// Now. If the phone's clock was moved back since the last look (by hand,
+  /// or set by the network), every time kept here moves back with it: the
+  /// child's minutes stay as they were and a rest still lasts its hour.
+  DateTime _now() {
+    final now = ref.read(clockProvider)();
+    final last = _lastNow;
+    _lastNow = now;
+    if (last != null && now.isBefore(last)) {
+      final back = now.difference(last);
+      _session.shift(back);
+      _away = _away?.add(back);
+      _parentSince = _parentSince?.add(back);
+      _savedAt = _savedAt?.add(back);
+      final rest = ref.read(gameProvider).restSince;
+      if (rest != null) ref.read(gameProvider.notifier).change((g) => g.copyWith(restSince: rest.add(back)));
+    }
+    return now;
+  }
+
+  void _hide() {
+    if (!mounted) return;
+    final now = _now();
+    _giveBack(now);
+    _away = now;
+    // A grown-up's page closes (the gate closes itself): a child opening the
+    // app again meets the gate.
+    ParentPass.take();
+    if (grownUpPath(_path)) _router.go('/');
+    if (ref.read(gameProvider).restSince == null) _saveSitting(now);
+  }
+
+  void _show() {
+    if (!mounted) return;
+    final now = _now();
+    final away = _away;
+    _away = null;
+    if (away != null) {
+      final d = now.difference(away);
+      if (d >= RestGuard.awayIsRest) {
+        _session.restart();
+      } else {
+        // A few minutes in the background are not play time.
+        _session.pause(d);
+      }
+    }
+    _check();
+  }
+
+  /// A grown-up's time is over: the sitting starts that much later.
+  void _giveBack(DateTime now) {
+    final since = _parentSince;
+    if (since == null) return;
+    _parentSince = null;
+    _session.pause(now.difference(since));
+  }
+
+  void _saveSitting(DateTime now) {
+    _savedAt = now;
+    final used = now.difference(ref.read(sessionStartProvider));
+    ref.read(gameProvider.notifier).change((g) => g.copyWith(sitting: Sitting(used.isNegative ? Duration.zero : used, now)));
+  }
+
   void _check() {
     if (!mounted) return;
-    final now = ref.read(clockProvider)();
-    final g = ref.read(gameProvider);
-    final router = ref.read(routerProvider);
-    final path = router.state.matchedLocation;
-    final session = ref.read(sessionStartProvider.notifier);
-    // Parent mode and the parent's note are a grown-up's time: the child's
-    // clock waits, and goes on where it was when the parent is done.
-    if (path.startsWith('/parent') || path.startsWith('/intro')) {
+    final now = _now();
+    // Nothing while the app is out of sight (its timer can go on in the
+    // background): that time is given back when it comes back.
+    if (_away != null) return;
+    if (_grownUp) {
       _parentSince ??= now;
       return;
     }
-    final since = _parentSince;
-    _parentSince = null;
-    if (since != null) session.skip(now.difference(since));
-    // A clock moved back: the sitting starts again from now.
-    if (now.isBefore(ref.read(sessionStartProvider))) session.restart();
-    if (g.restSince != null) {
-      if (g.resting(now)) {
-        if (path != '/rest') router.go('/rest');
+    _giveBack(now);
+    final g = ref.read(gameProvider);
+    final path = _path;
+    final rest = g.restSince;
+    if (rest != null) {
+      // Saved before a clock was moved back (the app closed meanwhile): the
+      // hour starts again from now.
+      if (now.isBefore(rest)) ref.read(gameProvider.notifier).change((g) => g.copyWith(restSince: now));
+      if (ref.read(gameProvider).resting(now)) {
+        if (path != '/rest') _router.go('/rest');
         return;
       }
       ref.read(gameProvider.notifier).change((g) => g.playOn());
-      ref.read(sessionStartProvider.notifier).restart();
-      if (path == '/rest') router.go('/');
+      _session.restart();
+      if (path == '/rest') _router.go('/');
       return;
     }
     if (path == '/rest') {
-      router.go('/');
+      _router.go('/');
       return;
     }
     if (now.difference(ref.read(sessionStartProvider)) >= Duration(minutes: g.settings.minutes)) {
       ref.read(gameProvider.notifier).change((g) => g.rest(now));
-      router.go('/rest');
+      _router.go('/rest');
+      return;
     }
+    final saved = _savedAt;
+    if (saved == null || now.difference(saved) >= RestGuard.saveEvery) _saveSitting(now);
   }
 
   @override
